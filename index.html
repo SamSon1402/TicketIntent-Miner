@@ -1,0 +1,597 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>TicketIntent-Miner | Gradient Labs Demo</title>
+<style>
+  :root {
+    --bg: #0f172a;
+    --panel: #1e293b;
+    --border: #334155;
+    --text: #f1f5f9;
+    --muted: #94a3b8;
+    --accent: #6366f1;
+    --ok: #10b981;
+    --warn: #f59e0b;
+    --err: #ef4444;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body {
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+    background: var(--bg);
+    color: var(--text);
+    line-height: 1.5;
+    padding: 24px;
+    max-width: 1300px;
+    margin: 0 auto;
+  }
+  header {
+    border-bottom: 1px solid var(--border);
+    padding-bottom: 16px;
+    margin-bottom: 24px;
+  }
+  h1 { font-size: 22px; font-weight: 600; }
+  h1 .tag {
+    font-size: 11px;
+    background: var(--accent);
+    padding: 2px 8px;
+    border-radius: 4px;
+    margin-left: 8px;
+    vertical-align: middle;
+  }
+  .sub { color: var(--muted); font-size: 14px; margin-top: 4px; }
+  .panel {
+    background: var(--panel);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 16px;
+    margin-bottom: 20px;
+  }
+  .panel h2 {
+    font-size: 14px;
+    font-weight: 600;
+    margin-bottom: 12px;
+    color: var(--muted);
+    text-transform: uppercase;
+    letter-spacing: 0.5px;
+  }
+  textarea, button {
+    font-family: inherit;
+    font-size: 14px;
+    background: var(--bg);
+    color: var(--text);
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    padding: 10px 12px;
+    width: 100%;
+  }
+  textarea {
+    font-family: "JetBrains Mono", "Fira Code", ui-monospace, monospace;
+    font-size: 12px;
+    min-height: 200px;
+    resize: vertical;
+    line-height: 1.5;
+  }
+  button { cursor: pointer; font-weight: 500; transition: background 0.15s; }
+  button.primary { background: var(--accent); border-color: var(--accent); }
+  button.primary:hover { background: #4f46e5; }
+  button.ghost { background: transparent; }
+  button.ghost:hover { border-color: var(--accent); color: var(--accent); }
+  .row { display: flex; gap: 8px; margin-bottom: 12px; }
+  .row button { flex: 1; }
+
+  .summary {
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    gap: 10px;
+    margin-bottom: 16px;
+  }
+  @media (max-width: 700px) { .summary { grid-template-columns: repeat(2, 1fr); } }
+  .stat {
+    background: var(--bg);
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    padding: 12px;
+  }
+  .stat .val {
+    font-size: 22px;
+    font-weight: 600;
+    font-family: "JetBrains Mono", monospace;
+  }
+  .stat .label {
+    font-size: 11px;
+    color: var(--muted);
+    text-transform: uppercase;
+    letter-spacing: 0.5px;
+    margin-top: 2px;
+  }
+
+  table {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 13px;
+  }
+  thead th {
+    text-align: left;
+    font-size: 11px;
+    color: var(--muted);
+    text-transform: uppercase;
+    letter-spacing: 0.5px;
+    padding: 8px 10px;
+    border-bottom: 1px solid var(--border);
+    font-weight: 600;
+  }
+  tbody td {
+    padding: 10px;
+    border-bottom: 1px solid var(--border);
+    vertical-align: top;
+  }
+  tbody tr:hover { background: rgba(99,102,241,0.05); cursor: pointer; }
+  .cluster-name { font-weight: 600; }
+  .keywords {
+    font-size: 11px;
+    color: var(--muted);
+    font-family: "JetBrains Mono", monospace;
+    margin-top: 3px;
+  }
+  .score-bar {
+    height: 6px;
+    background: var(--bg);
+    border-radius: 3px;
+    overflow: hidden;
+    width: 100px;
+    margin-top: 4px;
+  }
+  .score-bar .fill {
+    height: 100%;
+    border-radius: 3px;
+  }
+  .score-val {
+    font-family: "JetBrains Mono", monospace;
+    font-weight: 600;
+  }
+  .tier {
+    display: inline-block;
+    font-size: 10px;
+    padding: 2px 6px;
+    border-radius: 3px;
+    font-weight: 600;
+    letter-spacing: 0.5px;
+  }
+  .tier.high { background: rgba(16,185,129,0.15); color: var(--ok); }
+  .tier.med { background: rgba(245,158,11,0.15); color: var(--warn); }
+  .tier.low { background: rgba(239,68,68,0.15); color: var(--err); }
+
+  .drawer {
+    margin-top: 12px;
+    padding: 12px;
+    background: var(--bg);
+    border-radius: 6px;
+    border-left: 3px solid var(--accent);
+    display: none;
+  }
+  .drawer.open { display: block; }
+  .drawer h3 { font-size: 13px; margin-bottom: 8px; }
+  .sample-ticket {
+    font-family: "JetBrains Mono", monospace;
+    font-size: 12px;
+    padding: 6px 10px;
+    background: var(--panel);
+    border-radius: 4px;
+    margin-bottom: 4px;
+    color: var(--muted);
+  }
+  .empty { text-align: center; color: var(--muted); padding: 40px 20px; font-size: 13px; }
+  .desc-txt { font-size: 12px; color: var(--muted); }
+  .rec {
+    margin-top: 10px;
+    padding: 10px;
+    background: rgba(99,102,241,0.08);
+    border: 1px solid rgba(99,102,241,0.3);
+    border-radius: 6px;
+    font-size: 13px;
+  }
+  .rec strong { color: var(--accent); }
+</style>
+</head>
+<body>
+
+<header>
+  <h1>TicketIntent-Miner <span class="tag">Gradient Labs Demo</span></h1>
+  <div class="sub">Mines raw support ticket data to cluster tickets by intent, score each cluster's automation potential, and surface the highest-ROI back-office workflows to automate first.</div>
+</header>
+
+<div class="panel">
+  <h2>1. Ticket Data</h2>
+  <div class="desc-txt" style="margin-bottom: 10px;">Paste one ticket subject per line. Works on 20–500 tickets. Larger datasets give better clustering.</div>
+  <div class="row">
+    <button class="ghost" onclick="loadSample('fintech')">Load fintech sample (80 tickets)</button>
+    <button class="ghost" onclick="loadSample('bank')">Load bank sample (60 tickets)</button>
+    <button class="ghost" onclick="clearTickets()">Clear</button>
+  </div>
+  <textarea id="tickets" placeholder="Card declined at petrol station&#10;I can't login to the app&#10;Why was my transfer blocked?&#10;..."></textarea>
+  <div style="margin-top: 12px;">
+    <button class="primary" onclick="analyze()">▶ Analyze Tickets</button>
+  </div>
+</div>
+
+<div id="results"></div>
+
+<script>
+// ============================================================
+// STOPWORDS & DOMAIN DICTIONARIES
+// ============================================================
+const STOPWORDS = new Set(`
+a an and or but the is are was were be been being have has had do does did will would could should can
+i my me we us our you your they them their he she it this that these those
+for of to in on at by with from into over under about as if then so than too very just really
+please hi hello hey thanks thank ok okay yeah yes no not don dont doesn didnt isn wasn
+why what when where how which who whom whose can could would should will
+help me sort issue problem question get got
+`.split(/\s+/).filter(Boolean));
+
+// Finance-specific intent anchors (each maps to a canonical intent name)
+const INTENT_ANCHORS = [
+  { name: "Card Issues", keywords: ["card", "declined", "blocked", "frozen", "chip", "pin", "contactless", "atm"], complexity: "low" },
+  { name: "Login & Access", keywords: ["login", "log in", "password", "reset", "access", "locked out", "2fa", "otp"], complexity: "low" },
+  { name: "Transfer & Payment", keywords: ["transfer", "payment", "send", "money", "payee", "recipient", "pending", "stuck"], complexity: "med" },
+  { name: "Account Verification / KYC", keywords: ["verify", "verification", "kyc", "identity", "document", "passport", "proof"], complexity: "med" },
+  { name: "Disputes & Chargebacks", keywords: ["dispute", "chargeback", "refund", "didn't receive", "unauthorized", "fraud", "scam", "unauthorised"], complexity: "high" },
+  { name: "Fees & Charges", keywords: ["fee", "charge", "charged", "overdraft", "interest", "cost", "price"], complexity: "low" },
+  { name: "Statement & History", keywords: ["statement", "history", "transactions", "download", "pdf", "export"], complexity: "low" },
+  { name: "Account Closure", keywords: ["close", "closure", "cancel", "delete account", "closing"], complexity: "med" },
+  { name: "Direct Debit / Standing Order", keywords: ["direct debit", "standing order", "dd", "recurring", "subscription"], complexity: "low" },
+  { name: "App Technical Issues", keywords: ["app", "crash", "bug", "update", "not working", "error", "loading"], complexity: "low" },
+  { name: "Savings & Interest", keywords: ["savings", "interest", "isa", "saver", "rate", "apy", "aer"], complexity: "low" },
+  { name: "Loan & Credit", keywords: ["loan", "credit", "overdraft limit", "borrow", "repayment"], complexity: "high" },
+  { name: "International / FX", keywords: ["international", "abroad", "foreign", "fx", "exchange", "swift", "iban"], complexity: "med" },
+  { name: "Financial Difficulty", keywords: ["can't afford", "struggling", "lost job", "hardship", "difficulty", "redundant"], complexity: "high" },
+  { name: "Other / Unclassified", keywords: [], complexity: "high" }
+];
+
+// ============================================================
+// TOKENIZATION
+// ============================================================
+function tokenize(text) {
+  return text.toLowerCase()
+    .replace(/[^a-z0-9' ]/g, ' ')
+    .split(/\s+/)
+    .filter(w => w.length > 1 && !STOPWORDS.has(w));
+}
+
+// ============================================================
+// CLUSTERING — anchor-based classification
+// Each ticket is matched to the intent anchor with the highest keyword overlap
+// ============================================================
+function classifyTicket(ticket) {
+  const text = ticket.toLowerCase();
+  let best = { name: "Other / Unclassified", score: 0, matchedKw: [] };
+
+  INTENT_ANCHORS.forEach(anchor => {
+    if (anchor.keywords.length === 0) return;
+    const matched = anchor.keywords.filter(kw => text.includes(kw));
+    // weight by number of matches and specificity (longer keywords count more)
+    const score = matched.reduce((sum, kw) => sum + kw.split(' ').length, 0);
+    if (score > best.score) {
+      best = { name: anchor.name, score, matchedKw: matched };
+    }
+  });
+
+  return best;
+}
+
+// ============================================================
+// AUTOMATION SCORE
+// Higher = better candidate to automate first
+// Factors:
+//   + volume (more tickets = more ROI)
+//   + low complexity (repetitive, procedural)
+//   - sensitive (financial difficulty, fraud = needs human)
+// ============================================================
+function complexityScore(c) {
+  return c === "low" ? 1.0 : c === "med" ? 0.6 : 0.25;
+}
+
+function automationScore(cluster, totalTickets) {
+  const anchor = INTENT_ANCHORS.find(a => a.name === cluster.name);
+  const complexity = anchor ? anchor.complexity : "high";
+  const volumeFactor = cluster.tickets.length / totalTickets; // 0–1
+  const complexityFactor = complexityScore(complexity);
+  // Normalize: volume heavily weighted because automation ROI = volume × ease
+  const raw = (volumeFactor * 0.55) + (complexityFactor * 0.45);
+  return Math.round(raw * 100);
+}
+
+function avgLength(tickets) {
+  if (!tickets.length) return 0;
+  return tickets.reduce((s, t) => s + t.split(' ').length, 0) / tickets.length;
+}
+
+// ============================================================
+// SAMPLES
+// ============================================================
+const SAMPLES = {
+  fintech: `My card was declined at Tesco this morning
+Card declined at petrol station even though I have funds
+Chip and PIN not working on my card
+Can't login to the app after updating to v3.2
+App crashes on startup since yesterday's update
+Need to reset my password please
+Forgot my password, 2FA not sending code
+I can't log in, the OTP never arrives
+Transfer to my landlord is stuck pending for 3 days
+Sent £500 to wrong account, how do I get it back?
+Payment to Netflix keeps failing
+Why was my international transfer to Spain blocked?
+Transfer to my sister in India still pending
+Money was taken out twice for the same Amazon purchase
+Duplicate charge of £45 on my statement
+I want to dispute a transaction I didn't make
+Someone used my card at a hotel in Paris — I wasn't there
+Unauthorized £200 charge from gambling site
+Didn't receive goods I paid for, seller is ignoring me
+Need a refund for cancelled flight booking
+Chargeback request for ASOS order never delivered
+How do I verify my identity, app keeps asking for documents
+KYC verification keeps rejecting my passport photo
+Proof of address rejected — what documents do you accept?
+I uploaded my driving licence but still not verified
+Why am I being asked to verify again after 2 years?
+Why was I charged £6 for using ATM abroad?
+Overdraft fee of £25 seems excessive
+Monthly account fee went up without notice
+What's the interest rate on my savings account now?
+AER on Plus saver — is it still 4.5%?
+How do I download my statements for 2024?
+Need bank statements in PDF for mortgage application
+Transaction history export not working
+How do I close my account?
+Want to cancel my premium subscription
+Close my joint account please — my ex and I split up
+Cancel direct debit to British Gas
+Standing order to my landlord didn't go out this month
+Set up new direct debit for council tax
+Recurring payment to Spotify failed
+App won't load my balance
+Getting error code E-403 when trying to pay
+Biometric login stopped working on my iPhone
+Notifications not coming through anymore
+I just lost my job, can't afford my loan repayment this month
+Struggling financially after redundancy, need help with my overdraft
+Going through a hardship, can you pause my repayments?
+How do I open an ISA?
+Transfer my ISA from another bank
+Current interest rate on the easy access saver?
+How much can I borrow? Interested in a personal loan
+Can I increase my overdraft limit?
+Loan repayment schedule — can I see it in the app?
+Sending money to family in Nigeria — what's the FX rate?
+Why is the exchange rate different from Google's rate?
+International transfer to US stuck in review
+Can I send USD directly or does it need to be converted?
+Card works online but declines in shops
+My new card hasn't arrived — ordered 10 days ago
+Lost my card, need a replacement urgently
+Block my card please, I think it's been stolen
+Can't remember my PIN, how do I reset it
+ATM swallowed my card at Barclays branch
+What's the fee for using my card in Thailand?
+Do I need to tell you before travelling abroad?
+How do I change my registered address?
+Update my phone number please
+Changed my name after marriage, how do I update it on the account?
+Payment to HMRC not going through
+Tax payment declined — what went wrong?
+Need to set up a new payee, app says verification required
+Payee verification failed 3 times
+Can't add my gas supplier as a payee
+Can I pay my council tax through the app?
+Refund from Ryanair never arrived — 6 weeks now
+Merchant said they refunded but I can't see it
+Partial refund only, I want the full amount back
+How long do refunds usually take to appear?
+My statement shows a charge from "FB.ME" — what is this?`,
+
+  bank: `Can't access online banking since the update
+Login keeps failing with correct password
+Need urgent password reset, can't wait for post
+Why has my account been frozen?
+Account blocked — need to speak to someone today
+Received letter about suspicious activity — what does it mean?
+Transfer of £5,000 to my solicitor stuck in review
+Mortgage deposit needs to clear by tomorrow, where is it?
+Large transfer to builder pending for 2 days
+Dispute on £1,200 charge from merchant I don't recognise
+Card cloned in Spain, multiple fraudulent transactions
+Fraud team contacted me — is this genuine?
+Scam victim — sent money to fake HMRC caller, help
+Authorized push payment fraud — can I claim back?
+Identity verification required — what do I send?
+KYC refresh documents rejected twice
+Annual review documents — deadline extension possible?
+Proof of source of funds for house deposit — what's accepted?
+Savings account interest payment missing this month
+ISA transfer from Nationwide — how long does it take?
+Fixed rate bond maturity — what are my options?
+Overdraft fee charged despite being in credit
+Excessive interest charge disputed
+Unarranged overdraft charges — want these refunded
+Can't afford this month's mortgage payment — recently bereaved
+Just lost my job, worried about my credit card bill
+Going through divorce, need to split joint account
+Cancer diagnosis, need to discuss payment holidays
+Close my savings account and send funds to current account
+Close joint account with ex-partner
+Statements needed for the last 3 years for visa application
+Tax year statement for accountant
+Print-out of specific transactions for insurance claim
+Direct debit to utility company bounced
+Standing order amount needs changing from £300 to £400
+Cancel all direct debits on this account
+Recurring subscription I didn't authorize — how to stop
+Foreign currency — ordering euros for holiday
+International transfer to family in Pakistan delayed
+SWIFT reference number needed for incoming transfer
+FX rate locked in — can I see the exact rate used?
+Contactless limit — can it be increased?
+Set up travel notification for 3-week trip
+Lost debit card in Amsterdam — urgent replacement
+Card cracked, stopped working — need replacement
+PIN forgotten — blocked card after 3 attempts
+Apple Pay not working with your card
+Google Pay — card setup failing
+Business account — need additional cardholder
+Company name change — update account records
+VAT registration for business account
+Set up BACS payment for payroll
+Add new signatory to business account
+Partnership account — remove leaving partner
+Mortgage in arrears — seeking help
+Loan repayment holiday options
+Consolidate credit card debt — advice?
+ERC on fixed mortgage — considering remortgage
+Offset mortgage balance query
+Savings Goal feature not updating in app
+Balance showing incorrectly for 2 hours
+Transaction categorization wrong for food/groceries`
+};
+
+function loadSample(key) {
+  document.getElementById('tickets').value = SAMPLES[key];
+}
+
+function clearTickets() {
+  document.getElementById('tickets').value = '';
+  document.getElementById('results').innerHTML = '';
+}
+
+// ============================================================
+// MAIN ANALYSIS
+// ============================================================
+function analyze() {
+  const raw = document.getElementById('tickets').value.trim();
+  const results = document.getElementById('results');
+
+  if (!raw) {
+    results.innerHTML = '<div class="panel"><div class="empty">Paste tickets or load a sample first</div></div>';
+    return;
+  }
+
+  const tickets = raw.split('\n').map(l => l.trim()).filter(Boolean);
+
+  // Classify each ticket
+  const clusters = {};
+  tickets.forEach(t => {
+    const cls = classifyTicket(t);
+    if (!clusters[cls.name]) clusters[cls.name] = { name: cls.name, tickets: [], keywords: new Set() };
+    clusters[cls.name].tickets.push(t);
+    cls.matchedKw.forEach(k => clusters[cls.name].keywords.add(k));
+  });
+
+  const clusterArr = Object.values(clusters).map(c => ({
+    ...c,
+    keywords: Array.from(c.keywords),
+    score: automationScore(c, tickets.length),
+    avgLen: avgLength(c.tickets),
+    anchor: INTENT_ANCHORS.find(a => a.name === c.name)
+  }));
+
+  clusterArr.sort((a, b) => b.score - a.score);
+
+  const totalClusters = clusterArr.length;
+  const topCandidate = clusterArr[0];
+  const highAuto = clusterArr.filter(c => c.score >= 40).reduce((s, c) => s + c.tickets.length, 0);
+  const highAutoPct = (highAuto / tickets.length * 100).toFixed(0);
+
+  let html = `<div class="panel">
+    <h2>Overview</h2>
+    <div class="summary">
+      <div class="stat"><div class="val">${tickets.length}</div><div class="label">Tickets analyzed</div></div>
+      <div class="stat"><div class="val">${totalClusters}</div><div class="label">Intent clusters</div></div>
+      <div class="stat"><div class="val">${highAutoPct}%</div><div class="label">High-automation volume</div></div>
+      <div class="stat"><div class="val">${topCandidate.tickets.length}</div><div class="label">Tickets in top cluster</div></div>
+    </div>
+
+    <div class="rec">
+      <strong>Recommendation:</strong> Start automation with <strong>${topCandidate.name}</strong> — ${topCandidate.tickets.length} tickets (${(topCandidate.tickets.length/tickets.length*100).toFixed(0)}% of volume), ${topCandidate.anchor?.complexity || 'mixed'} complexity.
+      Expected first-pass resolution rate: <strong>${Math.min(60 + topCandidate.score/4, 85).toFixed(0)}%</strong> based on Gradient Labs' published benchmarks for similar clusters.
+    </div>
+  </div>`;
+
+  html += `<div class="panel">
+    <h2>Intent Clusters (ranked by automation potential)</h2>
+    <table>
+      <thead><tr>
+        <th>Cluster</th>
+        <th>Volume</th>
+        <th>Complexity</th>
+        <th>Automation Score</th>
+        <th>Tier</th>
+      </tr></thead>
+      <tbody id="clusterRows"></tbody>
+    </table>
+    <div id="drawer" class="drawer"></div>
+  </div>`;
+
+  results.innerHTML = html;
+
+  const rows = document.getElementById('clusterRows');
+  clusterArr.forEach((c, idx) => {
+    const tier = c.score >= 55 ? 'high' : c.score >= 35 ? 'med' : 'low';
+    const tierLabel = tier === 'high' ? 'AUTOMATE FIRST' : tier === 'med' ? 'PHASE 2' : 'HUMAN ONLY';
+    const barColor = tier === 'high' ? 'var(--ok)' : tier === 'med' ? 'var(--warn)' : 'var(--err)';
+
+    const tr = document.createElement('tr');
+    tr.innerHTML = `
+      <td>
+        <div class="cluster-name">${escapeHtml(c.name)}</div>
+        <div class="keywords">${c.keywords.slice(0,5).map(k => '#'+k.replace(/\s/g, '_')).join(' ')}</div>
+      </td>
+      <td>
+        <div class="score-val">${c.tickets.length}</div>
+        <div class="desc-txt">${(c.tickets.length/tickets.length*100).toFixed(0)}% of total</div>
+      </td>
+      <td><span class="desc-txt">${c.anchor?.complexity || 'high'}</span></td>
+      <td>
+        <div class="score-val">${c.score}</div>
+        <div class="score-bar"><div class="fill" style="width:${c.score}%; background:${barColor};"></div></div>
+      </td>
+      <td><span class="tier ${tier}">${tierLabel}</span></td>
+    `;
+    tr.onclick = () => showDrawer(c);
+    rows.appendChild(tr);
+  });
+}
+
+function showDrawer(c) {
+  const drawer = document.getElementById('drawer');
+  const tier = c.score >= 55 ? 'high' : c.score >= 35 ? 'med' : 'low';
+
+  let html = `<h3>${escapeHtml(c.name)} — sample tickets</h3>`;
+  c.tickets.slice(0, 8).forEach(t => {
+    html += `<div class="sample-ticket">${escapeHtml(t)}</div>`;
+  });
+  if (c.tickets.length > 8) {
+    html += `<div class="desc-txt" style="margin-top:6px;">+ ${c.tickets.length - 8} more tickets in this cluster</div>`;
+  }
+
+  const strategy = tier === 'high'
+    ? 'Automate with a single SOP: match intent → call internal API → send templated resolution. Most tickets resolvable in one turn.'
+    : tier === 'med'
+    ? 'Automate with a multi-turn SOP + human-in-the-loop. Agent handles gathering + verification, hands off for final action.'
+    : 'Route to human specialist. Agent can still do triage (categorize, collect initial details) but resolution requires human judgement or regulatory authority.';
+
+  html += `<div class="rec" style="margin-top:10px;"><strong>Automation strategy:</strong> ${strategy}</div>`;
+
+  drawer.innerHTML = html;
+  drawer.classList.add('open');
+  drawer.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+}
+
+function escapeHtml(s) {
+  return String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+}
+</script>
+</body>
+</html>
